@@ -662,11 +662,12 @@ void cStaticLidarImporter::MakeIdImage(const std::string & aNameFile) const
         if (aDist>aDistMax)
             aDistMax = aDist;
 
-        tREAL8 aIntens = mVectPtsIntens[i];
-        if (aIntens<aIntensMin)
-            aIntensMin = aIntens;
-        if (aIntens>aIntensMax)
-            aIntensMax = aIntens;
+        if (HasIntensity())
+        {
+            const tREAL8 aIntens = mVectPtsIntens[i];
+            aIntensMin = std::min(aIntensMin, aIntens);
+            aIntensMax = std::max(aIntensMax, aIntens);
+        }
     }
     //StdOut() <<"D: "<<aDistMin<<"-"<<aDistMax<<", I:"<<aIntensMin<<"-"<<aIntensMax<<"\n";
 
@@ -677,8 +678,13 @@ void cStaticLidarImporter::MakeIdImage(const std::string & aNameFile) const
         {
             cPt2di aPcl(mVectPtsCol[i],mVectPtsLine[i]);
 
-            float aValDist = 127 * (1+cos(2*M_PI*10*(mVectPtsTPD[i].z()-aDistMin)/(aDistMax-aDistMin)));
-            float aVal = HasIntensity() ? 255.*(mVectPtsIntens[i]-aIntensMin)/(aIntensMax-aIntensMin) :  aValDist;
+            // Use range for absent or constant intensity and neutral grey
+            // when neither channel provides contrast.
+            float aVal = 127;
+            if (HasIntensity() && aIntensMax > aIntensMin)
+                aVal = 255.*(mVectPtsIntens[i]-aIntensMin)/(aIntensMax-aIntensMin);
+            else if (aDistMax > aDistMin)
+                aVal = 127 * (1+cos(2*M_PI*10*(mVectPtsTPD[i].z()-aDistMin)/(aDistMax-aDistMin)));
             if (aVal<0)
                 aVal =0;
             if (aVal>255)
